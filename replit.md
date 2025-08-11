@@ -29,6 +29,14 @@ Preferred communication style: Simple, everyday language.
 - ✅ Application successfully running on port 5000 with proper host binding
 - ✅ All deployment fixes have been applied and verified working
 
+## CORS Issue Resolution (August 11, 2025)
+- ✅ Added CORS middleware to handle browser preflight OPTIONS requests
+- ✅ Configured `allow_origins=["*"]` for development (should be restricted in production)
+- ✅ Set `allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"]` to support all API methods
+- ✅ Enabled `allow_credentials=True` for authenticated requests
+- ✅ Fixed 405 "Method Not Allowed" errors for `/api/v1/orders` endpoint
+- ✅ Verified OPTIONS requests now return 200 OK with proper CORS headers
+
 # System Architecture
 
 ## Backend Framework

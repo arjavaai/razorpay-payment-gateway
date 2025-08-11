@@ -6,6 +6,15 @@ This is a FastAPI-based payment gateway integration with Razorpay, India's leadi
 
 Preferred communication style: Simple, everyday language.
 
+# Recent Changes
+
+## Deployment Fixes (August 11, 2025)
+- Updated root endpoint `/` to return JSON response for deployment health checks
+- Moved web interface from `/` to `/app` endpoint to separate concerns
+- Removed `if __name__ == "__main__"` block for production deployment
+- Updated workflow command to use `uvicorn main:app --host 0.0.0.0 --port 5000` for proper production startup
+- Root endpoint now returns: `{"status": "healthy", "service": "razorpay-payment-gateway", "version": "1.0.0", "message": "FastAPI Razorpay Payment Gateway is running"}`
+
 # System Architecture
 
 ## Backend Framework

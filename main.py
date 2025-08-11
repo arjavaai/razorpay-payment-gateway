@@ -32,8 +32,18 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 # Include routers
 app.include_router(payments.router, prefix="/api/v1", tags=["payments"])
 
-@app.get("/", response_class=HTMLResponse)
+@app.get("/")
 async def root():
+    """Health check endpoint for deployment"""
+    return {
+        "status": "healthy",
+        "service": "razorpay-payment-gateway",
+        "version": "1.0.0",
+        "message": "FastAPI Razorpay Payment Gateway is running"
+    }
+
+@app.get("/app", response_class=HTMLResponse)
+async def serve_app():
     """Serve the main page"""
     with open("static/index.html", "r") as f:
         return HTMLResponse(content=f.read())
@@ -51,11 +61,4 @@ async def log_requests(request: Request, call_next):
     logger.info(f"Response: {response.status_code}")
     return response
 
-if __name__ == "__main__":
-    uvicorn.run(
-        "main:app",
-        host="0.0.0.0",
-        port=5000,
-        reload=True,
-        log_level="info"
-    )
+

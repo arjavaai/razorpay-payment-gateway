@@ -192,6 +192,12 @@ async def process_order_paid(payload: Dict[str, Any]):
     # Add your business logic here
     # For example: mark order as completed, send receipt, etc.
 
+@router.get("/razorpay-key")
+async def get_razorpay_key():
+    """Get Razorpay key ID for frontend"""
+    from app.config import settings
+    return {"key_id": settings.razorpay_key_id}
+
 @router.get("/health")
 async def payment_health():
     """Health check for payment service"""

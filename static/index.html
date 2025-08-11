@@ -190,9 +190,13 @@
 
                 const order = await orderResponse.json();
                 
+                // Get Razorpay key ID from backend
+                const keyResponse = await fetch('/api/v1/razorpay-key');
+                const keyData = await keyResponse.json();
+                
                 // Configure Razorpay checkout
                 const options = {
-                    key: '', // This would need to be set with your Razorpay key ID
+                    key: keyData.key_id,
                     amount: order.amount,
                     currency: order.currency,
                     name: 'Demo Payment',
@@ -235,13 +239,9 @@
                     }
                 };
 
-                // Note: For the demo to work, you would need to configure Razorpay key
-                // For now, just show the order creation success
-                alert(`Order created successfully!\nOrder ID: ${order.id}\nAmount: ₹${order.amount/100}\n\nTo complete the demo, configure your Razorpay key ID in the frontend.`);
-
-                // Uncomment the line below when you have configured Razorpay key
-                // const rzp = new Razorpay(options);
-                // rzp.open();
+                // Open Razorpay payment modal
+                const rzp = new Razorpay(options);
+                rzp.open();
 
             } catch (error) {
                 console.error('Payment error:', error);

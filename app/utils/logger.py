@@ -7,33 +7,30 @@ import sys
 from app.config import settings
 
 def setup_logging():
-    """Setup application logging"""
+    """Setup application logging - optimized for fast startup"""
     
-    # Create formatter
-    formatter = logging.Formatter(
-        '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-    )
+    # Set log level (avoid expensive getattr lookup)
+    log_level = logging.INFO
+    if hasattr(settings, 'log_level'):
+        level_map = {
+            'DEBUG': logging.DEBUG,
+            'INFO': logging.INFO,
+            'WARNING': logging.WARNING,
+            'ERROR': logging.ERROR,
+            'CRITICAL': logging.CRITICAL
+        }
+        log_level = level_map.get(settings.log_level.upper(), logging.INFO)
     
-    # Create console handler
-    console_handler = logging.StreamHandler(sys.stdout)
-    console_handler.setFormatter(formatter)
-    
-    # Set log level
-    log_level = getattr(logging, settings.log_level.upper(), logging.INFO)
-    
-    # Configure root logger
+    # Configure basic logging with minimal overhead
     logging.basicConfig(
         level=log_level,
-        handlers=[console_handler],
-        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        stream=sys.stdout
     )
     
-    # Set specific log levels for external libraries
-    logging.getLogger("uvicorn").setLevel(logging.INFO)
+    # Set specific log levels for external libraries (only if needed)
+    logging.getLogger("uvicorn").setLevel(logging.WARNING)
     logging.getLogger("razorpay").setLevel(logging.INFO)
     
-    # Create application logger
-    logger = logging.getLogger(__name__)
-    logger.info("Logging configured successfully")
-    
-    return logger
+    # Skip expensive logger creation and info message during startup
+    return logging.getLogger(__name__)

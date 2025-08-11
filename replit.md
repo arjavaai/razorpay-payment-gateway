@@ -15,6 +15,13 @@ Preferred communication style: Simple, everyday language.
 - Updated workflow command to use `uvicorn main:app --host 0.0.0.0 --port 5000` for proper production startup
 - Root endpoint now returns: `{"status": "healthy", "service": "razorpay-payment-gateway", "version": "1.0.0", "message": "FastAPI Razorpay Payment Gateway is running"}`
 
+## Port Conflict Resolution (August 11, 2025)
+- Removed unused uvicorn import from main.py that was causing deployment issues
+- Optimized logger setup to reduce startup time and avoid deployment timeouts
+- Eliminated expensive logging operations during application startup
+- Fixed port binding conflicts by removing manual uvicorn startup calls
+- Application now successfully starts on port 5000 without conflicts
+
 # System Architecture
 
 ## Backend Framework

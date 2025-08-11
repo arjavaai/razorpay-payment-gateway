@@ -7,7 +7,6 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
-import uvicorn
 
 from app.routers import payments
 from app.config import settings

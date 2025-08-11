@@ -60,7 +60,7 @@ class RazorpayService:
             logger.info(f"Creating order with amount: {order_request.amount} {order_request.currency}")
             
             # Create order with Razorpay
-            order = self.client.order.create(data=order_data)
+            order = self.client.order.create(data=order_data)  # type: ignore
             
             logger.info(f"Order created successfully: {order['id']}")
             
@@ -141,7 +141,7 @@ class RazorpayService:
     async def get_payment_details(self, payment_id: str) -> Dict[str, Any]:
         """Get payment details from Razorpay"""
         try:
-            payment = self.client.payment.fetch(payment_id)
+            payment = self.client.payment.fetch(payment_id)  # type: ignore
             logger.info(f"Retrieved payment details for: {payment_id}")
             return payment
         except Exception as e:

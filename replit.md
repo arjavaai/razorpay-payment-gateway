@@ -1,0 +1,71 @@
+# Overview
+
+This is a FastAPI-based payment gateway integration with Razorpay, India's leading payment processor. The application provides a REST API for creating payment orders, verifying payments, and handling webhook notifications. It includes a simple web interface for testing payment flows and comprehensive API documentation. The system is designed to handle secure payment processing with proper validation, error handling, and logging throughout the payment lifecycle.
+
+# User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+# System Architecture
+
+## Backend Framework
+- **FastAPI**: Modern Python web framework chosen for its automatic API documentation, type validation, and async support
+- **Uvicorn**: ASGI server for high-performance async request handling
+- **Pydantic**: Data validation and serialization using Python type hints
+
+## API Design
+- **RESTful Architecture**: Clean REST endpoints following standard HTTP methods and status codes
+- **Versioned APIs**: API endpoints prefixed with `/api/v1` for future compatibility
+- **Auto-generated Documentation**: Built-in Swagger UI at `/docs` and ReDoc at `/redoc`
+
+## Payment Processing
+- **Razorpay Integration**: Direct integration with Razorpay's Python SDK for order creation and payment verification
+- **Signature Verification**: HMAC-SHA256 signature validation for payment security
+- **Webhook Support**: Infrastructure for handling Razorpay webhook notifications
+
+## Configuration Management
+- **Environment-based Config**: Uses Pydantic Settings for type-safe configuration from environment variables
+- **Validation**: Built-in validation for required Razorpay credentials
+- **Flexible Currency Support**: Configurable default currency with INR as default
+
+## Error Handling & Logging
+- **Structured Logging**: Comprehensive logging with configurable log levels
+- **Exception Management**: Proper HTTP exception handling with meaningful error messages
+- **Request Logging**: Middleware for logging all incoming requests
+
+## Frontend Interface
+- **Static File Serving**: Simple HTML interface served directly by FastAPI
+- **Bootstrap UI**: Clean, responsive interface using Bootstrap 5
+- **Razorpay Checkout**: Direct integration with Razorpay's checkout widget
+
+## Security Considerations
+- **Signature Verification**: All payment callbacks verified using Razorpay signatures
+- **Environment Variables**: Sensitive credentials stored in environment variables
+- **Input Validation**: Strict validation of all API inputs using Pydantic models
+
+# External Dependencies
+
+## Payment Gateway
+- **Razorpay**: Primary payment processor requiring API key ID, secret, and webhook secret
+- **Razorpay Python SDK**: Official SDK for API interactions
+
+## Web Framework & Server
+- **FastAPI**: Core web framework with built-in validation and documentation
+- **Uvicorn**: Production ASGI server for serving the application
+
+## Frontend Assets
+- **Bootstrap 5**: CSS framework loaded from CDN for responsive UI
+- **Feather Icons**: Icon library for clean iconography
+- **Razorpay Checkout JS**: Official Razorpay frontend library for payment forms
+
+## Development & Operations
+- **Pydantic**: Data validation and settings management
+- **Python Logging**: Built-in logging for application monitoring
+
+## Configuration Requirements
+- `RAZORPAY_KEY_ID`: Razorpay API key identifier
+- `RAZORPAY_KEY_SECRET`: Razorpay API secret key
+- `RAZORPAY_WEBHOOK_SECRET`: Secret for webhook signature verification
+- `DEBUG`: Application debug mode flag
+- `LOG_LEVEL`: Logging verbosity level
+- `DEFAULT_CURRENCY`: Default currency code (defaults to INR)

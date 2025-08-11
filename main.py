@@ -1,0 +1,61 @@
+"""
+FastAPI Razorpay Payment Gateway Integration
+Main application entry point
+"""
+
+import logging
+from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import HTMLResponse
+import uvicorn
+
+from app.routers import payments
+from app.config import settings
+from app.utils.logger import setup_logging
+
+# Setup logging
+setup_logging()
+logger = logging.getLogger(__name__)
+
+# Create FastAPI app
+app = FastAPI(
+    title="Razorpay Payment Gateway",
+    description="FastAPI integration with Razorpay for payment processing",
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc"
+)
+
+# Mount static files
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+# Include routers
+app.include_router(payments.router, prefix="/api/v1", tags=["payments"])
+
+@app.get("/", response_class=HTMLResponse)
+async def root():
+    """Serve the main page"""
+    with open("static/index.html", "r") as f:
+        return HTMLResponse(content=f.read())
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {"status": "healthy", "service": "razorpay-payment-gateway"}
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    """Log all incoming requests"""
+    logger.info(f"Request: {request.method} {request.url}")
+    response = await call_next(request)
+    logger.info(f"Response: {response.status_code}")
+    return response
+
+if __name__ == "__main__":
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",
+        port=5000,
+        reload=True,
+        log_level="info"
+    )

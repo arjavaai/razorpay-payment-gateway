@@ -8,6 +8,15 @@ Preferred communication style: Simple, everyday language.
 
 # Recent Changes
 
+## API Documentation Added (October 27, 2025)
+- ✅ Created comprehensive API_DOCUMENTATION.md with complete endpoint reference
+- ✅ Documented all 9 API endpoints with request/response examples
+- ✅ Added integration guides for frontend (JavaScript), backend (Python), and cURL
+- ✅ Included environment variable configuration details
+- ✅ Added security best practices and testing guidelines
+- ✅ Provided webhook handling documentation with event types
+- ✅ Complete examples for payment flow from order creation to verification
+
 ## Deployment Fixes (August 11, 2025)
 - Updated root endpoint `/` to return JSON response for deployment health checks
 - Moved web interface from `/` to `/app` endpoint to separate concerns

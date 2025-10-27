@@ -15,9 +15,7 @@ from app.models import (
     PaymentVerificationResponse,
     PaymentStatusResponse,
     WebhookResponse,
-    ErrorResponse,
-    ApplyCouponRequest,
-    ApplyCouponResponse
+    ErrorResponse
 )
 from app.services.razorpay_service import razorpay_service
 
@@ -46,27 +44,6 @@ async def create_order(order_request: CreateOrderRequest):
     except Exception as e:
         logger.error(f"Unexpected error: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
-
-@router.post("/apply-coupon", response_model=ApplyCouponResponse)
-async def apply_coupon(coupon_request: ApplyCouponRequest):
-    """
-    Validate and apply coupon code
-    
-    This endpoint validates a coupon code and calculates the discount.
-    Call this before creating an order to show the user the final amount.
-    """
-    try:
-        logger.info(f"Applying coupon: {coupon_request.coupon_code}")
-        
-        coupon_result = await razorpay_service.validate_and_apply_coupon(coupon_request)
-        return coupon_result
-        
-    except ValueError as e:
-        logger.error(f"Coupon validation error: {e}")
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        logger.error(f"Error applying coupon: {e}")
-        raise HTTPException(status_code=500, detail="Coupon validation failed")
 
 @router.post("/verify", response_model=PaymentVerificationResponse)
 async def verify_payment(verification_request: VerifyPaymentRequest):

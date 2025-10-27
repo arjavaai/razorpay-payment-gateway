@@ -92,97 +92,13 @@ Use this key ID in your frontend to initialize Razorpay checkout.
 
 ---
 
-### 5. Apply Coupon Code
+### 5. Create Payment Order
 
-Validate and apply a coupon code to calculate discount before creating an order.
-
-**Endpoint:** `POST /api/v1/apply-coupon`
-
-**Request Body:**
-```json
-{
-  "coupon_code": "SUMMER30",
-  "amount": 50000,
-  "currency": "INR",
-  "customer_email": "customer@example.com"
-}
-```
-
-**Request Parameters:**
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| coupon_code | string | Yes | The coupon code to validate |
-| amount | integer | Yes | Order amount in smallest currency unit (paise for INR) |
-| currency | string | No | Currency code (default: "INR") |
-| customer_email | string | No | Customer email for eligibility checks |
-
-**Response:**
-```json
-{
-  "valid": true,
-  "coupon_code": "SUMMER30",
-  "discount_amount": 15000,
-  "discount_percent": 30,
-  "final_amount": 35000,
-  "original_amount": 50000,
-  "description": "Summer Sale - 30% Off",
-  "message": "Coupon applied successfully! You saved ₹150.00"
-}
-```
-
-**Response Fields:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| valid | boolean | Whether the coupon is valid |
-| coupon_code | string | The validated coupon code |
-| discount_amount | integer | Discount amount in paise |
-| discount_percent | integer | Discount percentage (if applicable) |
-| final_amount | integer | Final amount after discount in paise |
-| original_amount | integer | Original amount before discount in paise |
-| description | string | Human-readable coupon description |
-| message | string | Success message |
-
-**Available Test Coupons:**
-
-| Code | Discount | Min Order | Max Discount |
-|------|----------|-----------|--------------|
-| WELCOME10 | 10% off | ₹100 | ₹100 |
-| SAVE20 | 20% off | ₹200 | ₹200 |
-| SUMMER30 | 30% off | ₹300 | ₹500 |
-| FLAT500 | ₹500 off | ₹500 | N/A |
-| FIRSTORDER | 15% off | ₹50 | ₹150 |
-
-**Error Responses:**
-
-- `400 Bad Request`: Invalid coupon or minimum amount not met
-  ```json
-  {
-    "detail": "Invalid coupon code: INVALID"
-  }
-  ```
-  ```json
-  {
-    "detail": "Minimum order amount of ₹300.00 required for this coupon"
-  }
-  ```
-
-**Usage Flow:**
-1. User enters coupon code
-2. Call this endpoint to validate and get discount details
-3. Show discount to user
-4. Use the validated coupon code when creating the order
-
----
-
-### 6. Create Payment Order
-
-Create a new payment order with Razorpay. Optionally include a coupon code to apply discount.
+Create a new payment order with Razorpay.
 
 **Endpoint:** `POST /api/v1/orders`
 
-**Request Body (with coupon):**
+**Request Body:**
 ```json
 {
   "amount": 50000,
@@ -194,8 +110,7 @@ Create a new payment order with Razorpay. Optionally include a coupon code to ap
   },
   "customer_id": "cust_123456",
   "customer_email": "customer@example.com",
-  "customer_phone": "+919876543210",
-  "coupon_code": "SUMMER30"
+  "customer_phone": "+919876543210"
 }
 ```
 
@@ -208,49 +123,31 @@ Create a new payment order with Razorpay. Optionally include a coupon code to ap
 | receipt | string | No | Receipt identifier for your reference |
 | notes | object | No | Key-value pairs for additional information |
 | customer_id | string | No | Your internal customer identifier |
-| coupon_code | string | No | Coupon code to apply discount |
 | customer_email | string | No | Customer's email address |
 | customer_phone | string | No | Customer's phone number |
 
-**Response (with discount applied):**
+**Response:**
 ```json
 {
   "id": "order_123456789",
-  "amount": 35000,
+  "amount": 50000,
   "currency": "INR",
   "receipt": "order_rcptid_11",
   "status": "created",
   "created_at": 1698350000,
   "notes": {
     "order_type": "premium_subscription",
-    "customer_name": "John Doe",
-    "coupon_applied": "SUMMER30",
-    "discount_amount": "15000",
-    "original_amount": "50000"
-  },
-  "discount": {
-    "code": "SUMMER30",
-    "discount_amount": 15000,
-    "discount_percent": 30,
-    "description": "Summer Sale - 30% Off"
-  },
-  "original_amount": 50000
+    "customer_name": "John Doe"
+  }
 }
 ```
 
-**Note:** When a coupon is applied, the `amount` field contains the final discounted amount, and the original amount is preserved in `original_amount`. The discount details are included in the `discount` object.
-
 **Error Responses:**
 
-- `400 Bad Request`: Invalid amount, coupon, or validation error
+- `400 Bad Request`: Invalid amount or validation error
   ```json
   {
     "detail": "Amount must be greater than 0"
-  }
-  ```
-  ```json
-  {
-    "detail": "Coupon validation failed: Invalid coupon code: INVALID"
   }
   ```
 
@@ -263,7 +160,7 @@ Create a new payment order with Razorpay. Optionally include a coupon code to ap
 
 ---
 
-### 7. Verify Payment
+### 6. Verify Payment
 
 Verify the payment signature received from Razorpay after successful payment.
 
@@ -318,7 +215,7 @@ Verify the payment signature received from Razorpay after successful payment.
 
 ---
 
-### 8. Get Payment Status
+### 7. Get Payment Status
 
 Retrieve the current status and details of a payment by its payment ID.
 
@@ -377,7 +274,7 @@ GET /api/v1/status/pay_987654321
 
 ---
 
-### 9. Handle Webhook
+### 8. Handle Webhook
 
 Process webhook notifications from Razorpay for payment events.
 
@@ -458,62 +355,34 @@ The webhook payload varies by event type. Example for payment.captured:
 
 ## Integration Guide
 
-### Frontend Integration Example (with Coupon Support)
+### Frontend Integration Example
 
 ```javascript
 // 1. Get Razorpay key
 const keyResponse = await fetch('/api/v1/razorpay-key');
 const { key_id } = await keyResponse.json();
 
-// 2. Apply coupon (optional)
-let couponCode = null;
-if (userEnteredCoupon) {
-  const couponResponse = await fetch('/api/v1/apply-coupon', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      coupon_code: userEnteredCoupon,
-      amount: 50000,
-      currency: 'INR',
-      customer_email: 'customer@example.com'
-    })
-  });
-  
-  if (couponResponse.ok) {
-    const couponResult = await couponResponse.json();
-    console.log(`Discount: ₹${couponResult.discount_amount / 100}`);
-    console.log(`Final amount: ₹${couponResult.final_amount / 100}`);
-    couponCode = couponResult.coupon_code;
-  }
-}
-
-// 3. Create an order (with optional coupon)
-const orderData = {
-  amount: 50000, // ₹500 (in paise)
-  currency: 'INR',
-  receipt: 'order_rcpt_001',
-  customer_email: 'customer@example.com'
-};
-
-if (couponCode) {
-  orderData.coupon_code = couponCode;
-}
-
+// 2. Create an order
 const orderResponse = await fetch('/api/v1/orders', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(orderData)
+  body: JSON.stringify({
+    amount: 50000, // ₹500 (in paise)
+    currency: 'INR',
+    receipt: 'order_rcpt_001',
+    customer_email: 'customer@example.com'
+  })
 });
 const order = await orderResponse.json();
 
-// 4. Initialize Razorpay checkout
+// 3. Initialize Razorpay checkout
 const options = {
   key: key_id,
-  amount: order.amount, // Will be discounted if coupon was applied
+  amount: order.amount,
   currency: order.currency,
   order_id: order.id,
   handler: async function(response) {
-    // 5. Verify payment on backend
+    // 4. Verify payment on backend
     const verifyResponse = await fetch('/api/v1/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -526,11 +395,7 @@ const options = {
     
     const result = await verifyResponse.json();
     if (result.verified) {
-      if (order.discount) {
-        console.log(`Payment successful! Saved ₹${order.discount.discount_amount / 100}`);
-      } else {
-        console.log('Payment successful!');
-      }
+      console.log('Payment successful!');
     }
   }
 };
@@ -539,45 +404,23 @@ const rzp = new Razorpay(options);
 rzp.open();
 ```
 
-### Backend Integration Example (Python with Coupon Support)
+### Backend Integration Example (Python)
 
 ```python
 import httpx
 
 API_BASE_URL = "https://your-domain.com/api/v1"
 
-async def apply_coupon(coupon_code: str, amount: int, customer_email: str = None):
-    """Validate and apply a coupon code"""
+async def create_payment_order(amount: int, customer_email: str):
+    """Create a payment order"""
     async with httpx.AsyncClient() as client:
         response = await client.post(
-            f"{API_BASE_URL}/apply-coupon",
+            f"{API_BASE_URL}/orders",
             json={
-                "coupon_code": coupon_code,
                 "amount": amount,
                 "currency": "INR",
                 "customer_email": customer_email
             }
-        )
-        if response.status_code == 200:
-            return response.json()
-        else:
-            raise ValueError(f"Invalid coupon: {response.json().get('detail')}")
-
-async def create_payment_order(amount: int, customer_email: str, coupon_code: str = None):
-    """Create a payment order with optional coupon"""
-    async with httpx.AsyncClient() as client:
-        order_data = {
-            "amount": amount,
-            "currency": "INR",
-            "customer_email": customer_email
-        }
-        
-        if coupon_code:
-            order_data["coupon_code"] = coupon_code
-        
-        response = await client.post(
-            f"{API_BASE_URL}/orders",
-            json=order_data
         )
         return response.json()
 
@@ -599,48 +442,11 @@ async def get_payment_status(payment_id: str):
     async with httpx.AsyncClient() as client:
         response = await client.get(f"{API_BASE_URL}/status/{payment_id}")
         return response.json()
-
-# Example usage with coupon
-async def process_payment_with_coupon():
-    """Complete payment flow with coupon"""
-    amount = 50000  # ₹500
-    coupon = "SUMMER30"
-    email = "customer@example.com"
-    
-    # 1. Validate coupon
-    try:
-        coupon_result = await apply_coupon(coupon, amount, email)
-        print(f"Discount: ₹{coupon_result['discount_amount'] / 100}")
-        print(f"Final: ₹{coupon_result['final_amount'] / 100}")
-    except ValueError as e:
-        print(f"Coupon error: {e}")
-        coupon = None
-    
-    # 2. Create order
-    order = await create_payment_order(amount, email, coupon)
-    print(f"Order created: {order['id']}")
-    
-    if order.get('discount'):
-        print(f"Discount applied: {order['discount']['description']}")
-    
-    return order
 ```
 
 ### cURL Examples
 
-**Apply Coupon:**
-```bash
-curl -X POST https://your-domain.com/api/v1/apply-coupon \
-  -H "Content-Type: application/json" \
-  -d '{
-    "coupon_code": "SUMMER30",
-    "amount": 50000,
-    "currency": "INR",
-    "customer_email": "customer@example.com"
-  }'
-```
-
-**Create Order (with coupon):**
+**Create Order:**
 ```bash
 curl -X POST https://your-domain.com/api/v1/orders \
   -H "Content-Type: application/json" \
@@ -648,8 +454,7 @@ curl -X POST https://your-domain.com/api/v1/orders \
     "amount": 50000,
     "currency": "INR",
     "receipt": "order_001",
-    "customer_email": "customer@example.com",
-    "coupon_code": "SUMMER30"
+    "customer_email": "customer@example.com"
   }'
 ```
 
@@ -755,57 +560,7 @@ For Razorpay-specific questions, refer to:
 
 ---
 
-## Coupon Management
-
-### Available Coupons (Test Mode)
-
-The system includes these pre-configured test coupons:
-
-| Code | Type | Discount | Min Order | Max Discount | Description |
-|------|------|----------|-----------|--------------|-------------|
-| WELCOME10 | Percentage | 10% | ₹100 | ₹100 | Welcome Offer - 10% Off |
-| SAVE20 | Percentage | 20% | ₹200 | ₹200 | Save Big - 20% Off |
-| SUMMER30 | Percentage | 30% | ₹300 | ₹500 | Summer Sale - 30% Off |
-| FLAT500 | Fixed | ₹500 | ₹500 | N/A | Flat ₹500 Off |
-| FIRSTORDER | Percentage | 15% | ₹50 | ₹150 | First Order - 15% Off |
-
-### Implementing Custom Coupons
-
-To add your own coupons in production, modify the `AVAILABLE_COUPONS` dictionary in `app/services/razorpay_service.py`:
-
-```python
-AVAILABLE_COUPONS = {
-    "YOUR_CODE": {
-        "discount_percent": 25,  # For percentage-based
-        # OR
-        "discount_amount": 100000,  # For fixed amount (in paise)
-        
-        "max_discount": 50000,  # Optional: max discount cap
-        "min_order": 20000,     # Minimum order value
-        "description": "Your Custom Offer"
-    }
-}
-```
-
-For production systems, consider storing coupons in a database with:
-- Expiration dates
-- Usage limits per customer
-- Total usage caps
-- Customer eligibility rules
-- Category/product restrictions
-
----
-
 ## Changelog
-
-### Version 1.1.0 (Latest)
-- Added coupon/discount code functionality
-- New endpoint: POST /api/v1/apply-coupon for validating coupons
-- Updated order creation to support coupon codes
-- Enhanced order response with discount details
-- Added 5 test coupon codes for development
-- Updated frontend with coupon input UI
-- Improved documentation with coupon examples
 
 ### Version 1.0.0
 - Initial release

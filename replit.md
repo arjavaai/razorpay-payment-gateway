@@ -8,25 +8,14 @@ Preferred communication style: Simple, everyday language.
 
 # Recent Changes
 
-## Coupon/Discount Code Feature Added (October 27, 2025)
-- ✅ Implemented coupon code validation system with 5 test coupons
-- ✅ Added new endpoint POST /api/v1/apply-coupon for validating discount codes
-- ✅ Updated order creation to support optional coupon_code parameter
-- ✅ Enhanced order response with discount details (original amount, discount info)
-- ✅ Updated frontend UI with coupon input field and real-time discount display
-- ✅ Added coupon validation logic with min order and max discount checks
-- ✅ Comprehensive coupon documentation in API_DOCUMENTATION.md
-- ✅ Test coupons: WELCOME10, SAVE20, SUMMER30, FLAT500, FIRSTORDER
-
 ## API Documentation Added (October 27, 2025)
 - ✅ Created comprehensive API_DOCUMENTATION.md with complete endpoint reference
-- ✅ Documented all 10 API endpoints with request/response examples
+- ✅ Documented all 9 API endpoints with request/response examples
 - ✅ Added integration guides for frontend (JavaScript), backend (Python), and cURL
 - ✅ Included environment variable configuration details
 - ✅ Added security best practices and testing guidelines
 - ✅ Provided webhook handling documentation with event types
 - ✅ Complete examples for payment flow from order creation to verification
-- ✅ Updated to version 1.1.0 with coupon functionality
 
 ## Deployment Fixes (August 11, 2025)
 - Updated root endpoint `/` to return JSON response for deployment health checks

@@ -10,6 +10,7 @@ import razorpay
 from razorpay.errors import BadRequestError, ServerError
 
 from app.config import settings
+from app.coupons_config import COUPON_TO_OFFER_MAPPING
 from app.models import (
     CreateOrderRequest, 
     OrderResponse, 
@@ -46,12 +47,12 @@ class RazorpayService:
         coupon_code = coupon_request.coupon_code.strip().upper()
         
         # Check if coupon code maps to a Razorpay offer_id
-        offer_id = settings.coupon_to_offer_mapping.get(coupon_code)
+        offer_id = COUPON_TO_OFFER_MAPPING.get(coupon_code)
         
-        if not offer_id:
+        if not offer_id or offer_id == "offer_your_id_here":
             raise ValueError(
                 f"Invalid coupon code: {coupon_code}. "
-                f"Please configure the offer_id for this coupon in your environment variables."
+                f"Please add the Razorpay offer_id for this coupon in app/coupons_config.py"
             )
         
         logger.info(f"Coupon {coupon_code} validated, will use Razorpay offer: {offer_id}")
@@ -91,7 +92,7 @@ class RazorpayService:
                     
                     if coupon_validation.valid:
                         # Get the Razorpay offer_id for this coupon
-                        razorpay_offer_id = settings.coupon_to_offer_mapping.get(
+                        razorpay_offer_id = COUPON_TO_OFFER_MAPPING.get(
                             order_request.coupon_code.strip().upper()
                         )
                         

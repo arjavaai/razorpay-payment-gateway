@@ -22,6 +22,15 @@ class Settings(BaseSettings):
     # Currency and other settings
     default_currency: str = os.getenv("DEFAULT_CURRENCY", "INR")
     
+    # Coupon code to Razorpay offer_id mapping
+    # Add your Razorpay offer IDs here
+    # Format: "COUPON_CODE": "offer_id_from_razorpay_dashboard"
+    coupon_to_offer_mapping: dict = {
+        "NEW30": os.getenv("RAZORPAY_OFFER_NEW30", ""),
+        "WELCOME10": os.getenv("RAZORPAY_OFFER_WELCOME10", ""),
+        "SAVE20": os.getenv("RAZORPAY_OFFER_SAVE20", ""),
+    }
+    
     class Config:
         env_file = ".env"
         case_sensitive = False

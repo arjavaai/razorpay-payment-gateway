@@ -39,81 +39,34 @@ class RazorpayService:
     
     async def validate_and_apply_coupon(self, coupon_request: ApplyCouponRequest) -> ApplyCouponResponse:
         """
-        Validate and apply coupon code
-        This method contains the business logic for validating coupons.
-        In production, you would typically query a database for coupon details.
+        Validate coupon code by checking if it maps to a Razorpay offer_id.
+        Returns the offer_id that will be passed to Razorpay when creating the order.
+        Note: Actual discount calculation is done by Razorpay at checkout.
         """
         coupon_code = coupon_request.coupon_code.strip().upper()
-        amount = coupon_request.amount
         
-        AVAILABLE_COUPONS = {
-            "WELCOME10": {
-                "discount_percent": 10,
-                "max_discount": 10000,
-                "min_order": 10000,
-                "description": "Welcome Offer - 10% Off"
-            },
-            "SAVE20": {
-                "discount_percent": 20,
-                "max_discount": 20000,
-                "min_order": 20000,
-                "description": "Save Big - 20% Off"
-            },
-            "SUMMER30": {
-                "discount_percent": 30,
-                "max_discount": 50000,
-                "min_order": 30000,
-                "description": "Summer Sale - 30% Off"
-            },
-            "FLAT500": {
-                "discount_amount": 50000,
-                "min_order": 50000,
-                "description": "Flat ₹500 Off"
-            },
-            "FIRSTORDER": {
-                "discount_percent": 15,
-                "max_discount": 15000,
-                "min_order": 5000,
-                "description": "First Order - 15% Off"
-            }
-        }
+        # Check if coupon code maps to a Razorpay offer_id
+        offer_id = settings.coupon_to_offer_mapping.get(coupon_code)
         
-        if coupon_code not in AVAILABLE_COUPONS:
-            raise ValueError(f"Invalid coupon code: {coupon_code}")
-        
-        coupon = AVAILABLE_COUPONS[coupon_code]
-        
-        if amount < coupon.get("min_order", 0):
+        if not offer_id:
             raise ValueError(
-                f"Minimum order amount of ₹{coupon['min_order'] / 100:.2f} required for this coupon"
+                f"Invalid coupon code: {coupon_code}. "
+                f"Please configure the offer_id for this coupon in your environment variables."
             )
         
-        if "discount_percent" in coupon:
-            discount_amount = int(amount * coupon["discount_percent"] / 100)
-            if "max_discount" in coupon:
-                discount_amount = min(discount_amount, coupon["max_discount"])
-            discount_percent = coupon["discount_percent"]
-        else:
-            discount_amount = coupon["discount_amount"]
-            discount_percent = None
+        logger.info(f"Coupon {coupon_code} validated, will use Razorpay offer: {offer_id}")
         
-        final_amount = max(amount - discount_amount, 0)
-        
-        logger.info(
-            f"Coupon {coupon_code} applied: "
-            f"Original ₹{amount/100:.2f}, Discount ₹{discount_amount/100:.2f}, "
-            f"Final ₹{final_amount/100:.2f}"
-        )
-        
+        # Return response indicating coupon is valid
+        # Note: Actual discount is calculated by Razorpay at checkout
         return ApplyCouponResponse(
             valid=True,
             coupon_code=coupon_code,
-            discount_amount=discount_amount,
-            discount_percent=discount_percent,
-            final_amount=final_amount,
-            original_amount=amount,
-            description=coupon["description"],
-            message=f"Coupon applied successfully! You saved ₹{discount_amount/100:.2f}"
+            discount_amount=0,  # Razorpay will calculate this
+            discount_percent=None,
+            final_amount=coupon_request.amount,  # Razorpay will apply discount
+            original_amount=coupon_request.amount,
+            description=f"Coupon {coupon_code} will be applied at checkout",
+            message=f"Coupon {coupon_code} is valid! Discount will be applied by Razorpay during payment."
         )
     
     async def create_order(self, order_request: CreateOrderRequest) -> OrderResponse:
@@ -123,6 +76,8 @@ class RazorpayService:
             final_amount = order_request.amount
             discount_info = None
             
+            # Get Razorpay offer_id if coupon code is provided
+            razorpay_offer_id = None
             if order_request.coupon_code:
                 try:
                     coupon_validation = await self.validate_and_apply_coupon(
@@ -135,30 +90,38 @@ class RazorpayService:
                     )
                     
                     if coupon_validation.valid:
-                        final_amount = coupon_validation.final_amount
+                        # Get the Razorpay offer_id for this coupon
+                        razorpay_offer_id = settings.coupon_to_offer_mapping.get(
+                            order_request.coupon_code.strip().upper()
+                        )
+                        
+                        # Note: Actual discount will be applied by Razorpay
+                        # We store the coupon info in notes for tracking
                         discount_info = DiscountInfo(
                             code=coupon_validation.coupon_code,
-                            discount_amount=coupon_validation.discount_amount,
-                            discount_percent=coupon_validation.discount_percent,
-                            description=coupon_validation.description
+                            discount_amount=0,  # Will be calculated by Razorpay
+                            discount_percent=None,
+                            description=f"Razorpay Offer: {razorpay_offer_id}"
                         )
-                        logger.info(f"Discount applied: {discount_info.description}")
+                        logger.info(f"Will apply Razorpay offer: {razorpay_offer_id}")
                 
                 except ValueError as e:
                     logger.warning(f"Coupon validation failed: {e}")
                     raise ValueError(f"Coupon validation failed: {e}")
             
             order_data = {
-                "amount": final_amount,
+                "amount": original_amount,  # Always use original amount, Razorpay applies discount
                 "currency": order_request.currency,
-                "receipt": order_request.receipt or f"order_{final_amount}_{order_request.currency}",
+                "receipt": order_request.receipt or f"order_{original_amount}_{order_request.currency}",
                 "notes": order_request.notes or {}
             }
             
-            if discount_info:
-                order_data["notes"]["coupon_applied"] = discount_info.code
-                order_data["notes"]["discount_amount"] = str(discount_info.discount_amount)
-                order_data["notes"]["original_amount"] = str(original_amount)
+            # Add Razorpay offer_id if coupon is provided
+            if razorpay_offer_id:
+                order_data["offers"] = [razorpay_offer_id]
+                order_data["notes"]["coupon_code"] = discount_info.code if discount_info else order_request.coupon_code
+                order_data["notes"]["razorpay_offer_id"] = razorpay_offer_id
+                logger.info(f"Adding Razorpay offer to order: {razorpay_offer_id}")
             
             if order_request.customer_id or order_request.customer_email or order_request.customer_phone:
                 customer_data = {}

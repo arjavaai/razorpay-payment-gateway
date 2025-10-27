@@ -15,7 +15,10 @@ from app.models import (
     OrderResponse, 
     PaymentVerificationResponse,
     PaymentStatus,
-    PaymentStatusResponse
+    PaymentStatusResponse,
+    ApplyCouponRequest,
+    ApplyCouponResponse,
+    DiscountInfo
 )
 
 logger = logging.getLogger(__name__)
@@ -34,18 +37,129 @@ class RazorpayService:
         )
         logger.info("Razorpay client initialized successfully")
     
+    async def validate_and_apply_coupon(self, coupon_request: ApplyCouponRequest) -> ApplyCouponResponse:
+        """
+        Validate and apply coupon code
+        This method contains the business logic for validating coupons.
+        In production, you would typically query a database for coupon details.
+        """
+        coupon_code = coupon_request.coupon_code.strip().upper()
+        amount = coupon_request.amount
+        
+        AVAILABLE_COUPONS = {
+            "WELCOME10": {
+                "discount_percent": 10,
+                "max_discount": 10000,
+                "min_order": 10000,
+                "description": "Welcome Offer - 10% Off"
+            },
+            "SAVE20": {
+                "discount_percent": 20,
+                "max_discount": 20000,
+                "min_order": 20000,
+                "description": "Save Big - 20% Off"
+            },
+            "SUMMER30": {
+                "discount_percent": 30,
+                "max_discount": 50000,
+                "min_order": 30000,
+                "description": "Summer Sale - 30% Off"
+            },
+            "FLAT500": {
+                "discount_amount": 50000,
+                "min_order": 50000,
+                "description": "Flat ₹500 Off"
+            },
+            "FIRSTORDER": {
+                "discount_percent": 15,
+                "max_discount": 15000,
+                "min_order": 5000,
+                "description": "First Order - 15% Off"
+            }
+        }
+        
+        if coupon_code not in AVAILABLE_COUPONS:
+            raise ValueError(f"Invalid coupon code: {coupon_code}")
+        
+        coupon = AVAILABLE_COUPONS[coupon_code]
+        
+        if amount < coupon.get("min_order", 0):
+            raise ValueError(
+                f"Minimum order amount of ₹{coupon['min_order'] / 100:.2f} required for this coupon"
+            )
+        
+        if "discount_percent" in coupon:
+            discount_amount = int(amount * coupon["discount_percent"] / 100)
+            if "max_discount" in coupon:
+                discount_amount = min(discount_amount, coupon["max_discount"])
+            discount_percent = coupon["discount_percent"]
+        else:
+            discount_amount = coupon["discount_amount"]
+            discount_percent = None
+        
+        final_amount = max(amount - discount_amount, 0)
+        
+        logger.info(
+            f"Coupon {coupon_code} applied: "
+            f"Original ₹{amount/100:.2f}, Discount ₹{discount_amount/100:.2f}, "
+            f"Final ₹{final_amount/100:.2f}"
+        )
+        
+        return ApplyCouponResponse(
+            valid=True,
+            coupon_code=coupon_code,
+            discount_amount=discount_amount,
+            discount_percent=discount_percent,
+            final_amount=final_amount,
+            original_amount=amount,
+            description=coupon["description"],
+            message=f"Coupon applied successfully! You saved ₹{discount_amount/100:.2f}"
+        )
+    
     async def create_order(self, order_request: CreateOrderRequest) -> OrderResponse:
         """Create a payment order with Razorpay"""
         try:
-            # Prepare order data
+            original_amount = order_request.amount
+            final_amount = order_request.amount
+            discount_info = None
+            
+            if order_request.coupon_code:
+                try:
+                    coupon_validation = await self.validate_and_apply_coupon(
+                        ApplyCouponRequest(
+                            coupon_code=order_request.coupon_code,
+                            amount=order_request.amount,
+                            currency=order_request.currency,
+                            customer_email=order_request.customer_email
+                        )
+                    )
+                    
+                    if coupon_validation.valid:
+                        final_amount = coupon_validation.final_amount
+                        discount_info = DiscountInfo(
+                            code=coupon_validation.coupon_code,
+                            discount_amount=coupon_validation.discount_amount,
+                            discount_percent=coupon_validation.discount_percent,
+                            description=coupon_validation.description
+                        )
+                        logger.info(f"Discount applied: {discount_info.description}")
+                
+                except ValueError as e:
+                    logger.warning(f"Coupon validation failed: {e}")
+                    raise ValueError(f"Coupon validation failed: {e}")
+            
             order_data = {
-                "amount": order_request.amount,
+                "amount": final_amount,
                 "currency": order_request.currency,
-                "receipt": order_request.receipt or f"order_{order_request.amount}_{order_request.currency}",
+                "receipt": order_request.receipt or f"order_{final_amount}_{order_request.currency}",
                 "notes": order_request.notes or {}
             }
             
-            # Add customer information if provided
+            if discount_info:
+                order_data["notes"]["coupon_applied"] = discount_info.code
+                order_data["notes"]["discount_amount"] = str(discount_info.discount_amount)
+                order_data["notes"]["original_amount"] = str(original_amount)
+            
             if order_request.customer_id or order_request.customer_email or order_request.customer_phone:
                 customer_data = {}
                 if order_request.customer_id:
@@ -57,9 +171,8 @@ class RazorpayService:
                 
                 order_data["notes"].update(customer_data)
             
-            logger.info(f"Creating order with amount: {order_request.amount} {order_request.currency}")
+            logger.info(f"Creating order with amount: {final_amount} {order_request.currency}")
             
-            # Create order with Razorpay
             order = self.client.order.create(data=order_data)  # type: ignore
             
             logger.info(f"Order created successfully: {order['id']}")
@@ -71,7 +184,9 @@ class RazorpayService:
                 receipt=order.get("receipt"),
                 status=order["status"],
                 created_at=order["created_at"],
-                notes=order.get("notes", {})
+                notes=order.get("notes", {}),
+                discount=discount_info,
+                original_amount=original_amount if discount_info else None
             )
             
         except BadRequestError as e:

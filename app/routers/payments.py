@@ -17,7 +17,7 @@ from app.models import (
     WebhookResponse,
     ErrorResponse
 )
-from app.services.razorpay_service import razorpay_service
+from app.services.razorpay_service import get_razorpay_service
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +33,8 @@ async def create_order(order_request: CreateOrderRequest):
     """
     try:
         logger.info(f"Creating order for amount: {order_request.amount} {order_request.currency}")
-        order = await razorpay_service.create_order(order_request)
+        service = get_razorpay_service()
+        order = await service.create_order(order_request)
         return order
     except ValueError as e:
         logger.error(f"Validation error: {e}")
@@ -56,7 +57,8 @@ async def verify_payment(verification_request: VerifyPaymentRequest):
     try:
         logger.info(f"Verifying payment: {verification_request.razorpay_payment_id}")
         
-        verification_result = await razorpay_service.verify_payment_signature(
+        service = get_razorpay_service()
+        verification_result = await service.verify_payment_signature(
             verification_request.razorpay_order_id,
             verification_request.razorpay_payment_id,
             verification_request.razorpay_signature
@@ -78,7 +80,8 @@ async def get_payment_status(payment_id: str):
     try:
         logger.info(f"Getting status for payment: {payment_id}")
         
-        payment_status = await razorpay_service.get_payment_status(payment_id)
+        service = get_razorpay_service()
+        payment_status = await service.get_payment_status(payment_id)
         return payment_status
         
     except Exception as e:

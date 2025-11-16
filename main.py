@@ -4,9 +4,10 @@ Main application entry point
 """
 
 import logging
+import os
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers import payments
@@ -35,8 +36,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount static files
-app.mount("/static", StaticFiles(directory="static"), name="static")
+# Mount static files if the directory exists (avoid startup crash on serverless)
+if os.path.isdir("static"):
+    app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # Include routers
 app.include_router(payments.router, prefix="/api/v1", tags=["payments"])
@@ -53,9 +55,8 @@ async def root():
 
 @app.get("/app", response_class=HTMLResponse)
 async def serve_app():
-    """Serve the main page"""
-    with open("static/index.html", "r") as f:
-        return HTMLResponse(content=f.read())
+    """Serve the main page from Vercel public/** via redirect"""
+    return RedirectResponse("/index.html", status_code=307)
 
 @app.get("/health")
 async def health_check():

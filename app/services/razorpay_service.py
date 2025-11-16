@@ -6,8 +6,6 @@ import hashlib
 import hmac
 import logging
 from typing import Dict, Any, Optional
-import razorpay
-from razorpay.errors import BadRequestError, ServerError
 
 from app.config import settings
 from app.models import (
@@ -25,11 +23,21 @@ class RazorpayService:
     
     def __init__(self):
         """Initialize Razorpay client"""
+        try:
+            import razorpay  # lazy import to avoid serverless cold-start crash if missing
+            from razorpay.errors import BadRequestError as _BadRequestError, ServerError as _ServerError
+            self._razorpay_module = razorpay
+            self._BadRequestError = _BadRequestError
+            self._ServerError = _ServerError
+        except Exception as import_error:
+            # Defer raising a clear error message if SDK is missing
+            raise RuntimeError(f"Razorpay SDK import failed: {import_error}") from import_error
+        
         if not settings.validate_razorpay_config():
             logger.error("Razorpay credentials not configured properly")
             raise ValueError("Razorpay API credentials are required")
         
-        self.client = razorpay.Client(
+        self.client = self._razorpay_module.Client(
             auth=(settings.razorpay_key_id, settings.razorpay_key_secret)
         )
         logger.info("Razorpay client initialized successfully")
@@ -74,10 +82,10 @@ class RazorpayService:
                 notes=order.get("notes", {})
             )
             
-        except BadRequestError as e:
+        except self._BadRequestError as e:
             logger.error(f"Bad request error creating order: {e}")
             raise ValueError(f"Invalid order data: {e}")
-        except ServerError as e:
+        except self._ServerError as e:
             logger.error(f"Server error creating order: {e}")
             raise RuntimeError(f"Razorpay server error: {e}")
         except Exception as e:
@@ -194,5 +202,11 @@ class RazorpayService:
             logger.error(f"Error verifying webhook signature: {e}")
             return False
 
-# Global service instance
-razorpay_service = RazorpayService()
+# Lazy singleton accessor to avoid importing SDK at module import time
+_service_instance: Optional[RazorpayService] = None
+
+def get_razorpay_service() -> RazorpayService:
+    global _service_instance
+    if _service_instance is None:
+        _service_instance = RazorpayService()
+    return _service_instance
